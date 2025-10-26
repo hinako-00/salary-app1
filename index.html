@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>かんたん給与計算（関東版）</title>
+
+<!-- ホーム画面用設定 -->
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<style>
+:root{
+  --accent:#2b6cb0;
+  --bg:#e6f0fa;
+  --card:#fff;
+  --text:#222;
+  --muted:#555;
+  --shadow:0 4px 12px rgba(0,0,0,0.08);
+  font-family:system-ui,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+}
+body{
+  background:var(--bg);
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+.card{
+  width:100%;
+  max-width:680px;
+  background:var(--card);
+  border-radius:12px;
+  box-shadow:var(--shadow);
+  padding:24px;
+}
+h1{
+  margin:0 0 12px;
+  font-size:20px;
+  color:var(--accent);
+}
+label{
+  display:block;
+  font-size:13px;
+  color:var(--muted);
+  margin-bottom:6px;
+}
+select, input{
+  width:100%;
+  padding:8px 10px;
+  font-size:15px;
+  border:1px solid #ddd;
+  border-radius:8px;
+  margin-bottom:12px;
+}
+button{
+  padding:10px 14px;
+  border:0;
+  border-radius:8px;
+  background:var(--accent);
+  color:#fff;
+  font-weight:600;
+  cursor:pointer;
+  width:100%;
+  margin-top:4px;
+}
+.result{
+  margin-top:18px;
+  padding:14px;
+  border-radius:10px;
+  border:1px solid #eee;
+  background:#fdfdfd;
+}
+.big{
+  font-size:22px;
+  font-weight:700;
+  color:var(--accent);
+}
+.small{font-size:13px;color:var(--muted);}
+.info-box{
+  background:#f2f6fa;
+  border:1px solid #cce0f0;
+  border-radius:8px;
+  padding:10px 12px;
+  font-size:13px;
+  margin-bottom:10px;
+}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>かんたん給与計算（関東版）</h1>
+
+  <label>都道府県</label>
+  <select id="pref">
+    <option value="tokyo">東京都</option>
+    <option value="kanagawa">神奈川県</option>
+    <option value="saitama">埼玉県</option>
+  </select>
+
+  <div id="insurance-detail" class="info-box">-</div>
+
+  <label>月給（円）</label>
+  <input id="salary" type="number" min="0" value="300000">
+
+  <label>残業時間（時間）</label>
+  <input id="otHours" type="number" min="0" step="0.5" value="10">
+
+  <label>残業割増（倍）</label>
+  <input id="otRate" type="number" min="1" step="0.01" value="1.25">
+
+  <label>その他控除（円）</label>
+  <input id="other" type="number" min="0" value="0">
+
+  <button id="calc">計算する</button>
+
+  <div class="result">
+    <div class="small">手取り（概算）</div>
+    <div id="net" class="big">¥0</div>
+    <div id="breakdown" class="small">-</div>
+  </div>
+</div>
+
+<script>
+// 県ごとの仮の税率・社会保険率
+const data = {
+  tokyo: {
+    name: "東京都",
+    tax: 10,
+    social: 15.2,
+    detail: "健康保険: 9.96%（協会けんぽ）／厚生年金: 9.15%／雇用保険: 0.6%（概算）"
+  },
+  kanagawa: {
+    name: "神奈川県",
+    tax: 9.5,
+    social: 15.0,
+    detail: "健康保険: 9.91%／厚生年金: 9.15%／雇用保険: 0.6%"
+  },
+  saitama: {
+    name: "埼玉県",
+    tax: 9.2,
+    social: 14.8,
+    detail: "健康保険: 9.88%／厚生年金: 9.15%／雇用保険: 0.6%"
+  }
+};
+
+function formatYen(n){ return "¥" + Math.round(n).toLocaleString(); }
+
+function updateInsuranceInfo(){
+  const pref = document.getElementById("pref").value;
+  const d = data[pref];
+  document.getElementById("insurance-detail").innerHTML =
+    `<strong>${d.name}</strong><br>${d.detail}<br><span style="color:#2b6cb0">社会保険率 ${d.social}%／所得税率 ${d.tax}%</span>`;
+}
+
+function calc(){
+  const pref = document.getElementById("pref").value;
+  const d = data[pref];
+
+  const salary = Number(document.getElementById("salary").value)||0;
+  const otHours = Number(document.getElementById("otHours").value)||0;
+  const otRate = Number(document.getElementById("otRate").value)||1.25;
+  const other = Number(document.getElementById("other").value)||0;
+
+  const baseHourly = salary / 160;
+  const otPay = baseHourly * otHours * otRate;
+  const gross = salary + otPay;
+
+  const social = gross * (d.social / 100);
+  const tax = gross * (d.tax / 100);
+  const net = gross - social - tax - other;
+
+  document.getElementById("net").textContent = formatYen(net);
+  document.getElementById("breakdown").textContent =
+    `残業 ${formatYen(otPay)} ／ 社会保険 ${formatYen(social)} ／ 税 ${formatYen(tax)} ／ その他 ${formatYen(other)}`;
+}
+
+document.getElementById("pref").addEventListener("change", updateInsuranceInfo);
+document.getElementById("calc").addEventListener("click", calc);
+
+// 初期化
+updateInsuranceInfo();
+calc();
+</script>
+</body>
+</html>
